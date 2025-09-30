@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>教室隨機配對器｜可愛版</title>
+<style>
+  :root{
+    --bg:#fff7fc;
+    --card:#ffffff;
+    --ink:#2b2b2b;
+    --muted:#6b7280;
+    --primary:#ff77aa;
+    --primary-2:#ffb3cc;
+    --accent:#7dd3fc;
+    --success:#22c55e;
+    --warning:#f59e0b;
+    --danger:#ef4444;
+    --ring:rgba(255,119,170,.35);
+    --shadow:0 10px 18px rgba(255,119,170,.12),0 4px 8px rgba(0,0,0,.04);
+  }
+  html,body{height:100%}
+  body{
+    margin:0; font-family: ui-sans-serif,system-ui,"Microsoft JhengHei",Arial;
+    background:
+      radial-gradient(1200px 600px at -10% -10%, #ffe3f0 0%, transparent 50%),
+      radial-gradient(1200px 600px at 110% 0%, #e0f7ff 0%, transparent 50%),
+      var(--bg);
+    color:var(--ink);
+  }
+  .wrap{max-width:1100px;margin:0 auto;padding:20px 16px 64px}
+  .title{
+    display:flex;align-items:center;gap:12px;margin-bottom:16px
+  }
+  .logo{
+    width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--accent));
+    box-shadow: var(--shadow); position:relative; overflow:hidden;
+  }
+  .logo::after{
+    content:""; position:absolute; inset:0; background:
+    radial-gradient(18px 18px at 30% 30%,#fff6 0 50%,transparent 51%),
+    radial-gradient(10px 10px at 70% 70%,#fff5 0 50%,transparent 51%);
+    mix-blend-mode: overlay;
+  }
+  h1{font-size:22px;margin:0}
+  .hint{color:var(--muted); font-size:14px}
+  .grid{
+    display:grid; grid-template-columns: 1.2fr .8fr; gap:16px;
+  }
+  @media (max-width: 920px){
+    .grid{grid-template-columns:1fr}
+  }
+  .panel{
+    background:var(--card); border-radius:18px; padding:14px; box-shadow: var(--shadow);
+  }
+  .panel h2{font-size:18px;margin:6px 0 10px}
+  .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  .row input[type="text"], .row textarea{
+    width:100%; font-size:15px; padding:10px 12px; border-radius:12px; border:1px solid #e5e7eb; outline:none;
+    background:#fff; box-shadow: inset 0 0 0 2px transparent; transition:.2s;
+  }
+  .row textarea{min-height:140px; resize:vertical}
+  .row input:focus,.row textarea:focus{box-shadow: inset 0 0 0 2px var(--ring); border-color:#fbcfe8}
+  .btn{
+    appearance:none; border:0; padding:10px 14px; border-radius:12px; font-size:14px; font-weight:700;
+    background:var(--primary); color:white; box-shadow: var(--shadow); cursor:pointer; transition:.15s;
+  }
+  .btn:disabled{opacity:.5; cursor:not-allowed; box-shadow:none}
+  .btn:hover{transform: translateY(-1px)}
+  .btn.secondary{background:#e5e7eb;color:#374151}
+  .btn.outline{background:transparent; color:var(--primary); border:2px solid var(--primary-2)}
+  .btn.success{background:var(--success)}
+  .btn.warn{background:var(--warning)}
+  .btn.danger{background:var(--danger)}
+  .tag{
+    display:inline-flex; align-items:center; gap:6px;
+    background:linear-gradient(180deg,#fff,#fff6); padding:8px 10px; border-radius:12px; border:1px solid #f2f2f2; box-shadow: var(--shadow);
+    cursor:pointer; user-select:none; transition:.12s;
+  }
+  .tag:hover{transform: translateY(-1px)}
+  .tag.selected{
+    outline: 3px solid var(--ring);
+    background: linear-gradient(180deg,#fff,#ffeef6);
+  }
+  .tag .dot{
+    width:10px;height:10px;border-radius:50%; background:var(--accent);
+    box-shadow: 0 0 0 3px #e0f2fe;
+  }
+  .flex{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+  .between{display:flex; align-items:center; justify-content:space-between}
+  .list{
+    display:flex; gap:8px; flex-wrap:wrap; margin-top:10px
+  }
+  .empty{
+    padding:20px; border:1px dashed #e5e7eb; border-radius:12px; color:var(--muted); text-align:center
+  }
+  .tbl{width:100%; border-collapse: collapse; font-size:14px}
+  .tbl th,.tbl td{border-bottom:1px dashed #eee; padding:8px 6px; text-align:left}
+  .pill{display:inline-block;padding:3px 8px;border-radius:999px;background:#ecfeff;color:#0369a1;font-size:12px}
+  .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace}
+  .note{font-size:12px;color:var(--muted)}
+  .foot{margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  /* spinner for suspense */
+  .spinner{
+    width:18px;height:18px;border-radius:50%; border:3px solid #fde2e7; border-top-color: var(--primary); animation: spin 1s linear infinite;
+  }
+  @keyframes spin{to{transform: rotate(360deg)}}
+
+  /* confetti canvas */
+  #confetti{position:fixed; inset:0; pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div class="wrap">
+  <div class="title">
+    <div class="logo"></div>
+    <div>
+      <h1>教室隨機配對器 <span class="pill">Cute Edition</span></h1>
+      <div class="hint">貼上名單 → 生成 → 點選一位同學 → 開始配對（與剩餘同學隨機組合）。</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- 左側：名單與配對 -->
+    <div class="panel">
+      <h2>① 輸入名單</h2>
+      <div class="row">
+        <textarea id="roster" placeholder="每行一位同學，例如：
+林小美
+張同學
+王OO"></textarea>
+      </div>
+      <div class="foot">
+        <button class="btn" id="btnLoad">產生候選名單</button>
+        <button class="btn secondary" id="btnSample">載入示例名單</button>
+        <button class="btn outline" id="btnReset">重置全部</button>
+        <span class="note">支援貼上含空白行，會自動去除。</span>
+      </div>
+
+      <h2 style="margin-top:18px;">② 候選名單（點選一位 → 成為待配對對象）</h2>
+      <div class="between">
+        <div class="hint">已載入：<span id="countLeft">0</span> 人</div>
+        <div class="flex">
+          <button class="btn secondary" id="btnCancelSel">取消選取</button>
+          <button class="btn" id="btnPair" disabled><span id="pairSpin" class="spinner" style="display:none"></span><span id="pairTxt">開始配對</span></button>
+        </div>
+      </div>
+      <div id="candidateList" class="list">
+        <div class="empty" id="emptyCandidates">尚未載入名單</div>
+      </div>
+
+      <div class="foot">
+        <span class="note">提示：再次點擊已選的同學可取消選取。奇數人時，最後會剩下一位「單人」。</span>
+      </div>
+    </div>
+
+    <!-- 右側：配對總表 -->
+    <div class="panel">
+      <h2>③ 配對總表</h2>
+      <table class="tbl" id="pairTable">
+        <thead><tr><th style="width:36px">#</th><th>同學 A</th><th>同學 B</th><th>備註</th></tr></thead>
+        <tbody id="pairBody">
+          <tr><td colspan="4" class="muted">尚無配對結果</td></tr>
+        </tbody>
+      </table>
+      <div class="foot">
+        <button class="btn success" id="btnExport">下載CSV</button>
+        <button class="btn warn" id="btnUndo">復原上一組</button>
+      </div>
+      <div class="hint" style="margin-top:6px">狀態：<span id="status">就緒</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- 基本狀態 ---------- */
+const rosterTA = document.getElementById('roster');
+const btnLoad = document.getElementById('btnLoad');
+const btnSample = document.getElementById('btnSample');
+const btnReset = document.getElementById('btnReset');
+const btnCancelSel = document.getElementById('btnCancelSel');
+const candidateList = document.getElementById('candidateList');
+const emptyCandidates = document.getElementById('emptyCandidates');
+const countLeft = document.getElementById('countLeft');
+const btnPair = document.getElementById('btnPair');
+const pairSpin = document.getElementById('pairSpin');
+const pairTxt = document.getElementById('pairTxt');
+const pairBody = document.getElementById('pairBody');
+const btnExport = document.getElementById('btnExport');
+const btnUndo = document.getElementById('btnUndo');
+const statusEl = document.getElementById('status');
+
+let pool = [];          // 尚未配對的名單
+let selected = null;    // 使用者點選的一位
+let pairs = [];         // 已配對列表，元素：{a,b, note}
+let history = [];       // 操作歷史（for Undo）
+let pairingInProgress = false;
+
+/* ---------- UI 工具 ---------- */
+function setStatus(msg){ statusEl.textContent = msg; }
+
+function renderPool(){
+  candidateList.innerHTML = '';
+  if(pool.length === 0){
+    const div = document.createElement('div');
+    div.className = 'empty';
+    div.textContent = '候選名單為空';
+    candidateList.appendChild(div);
+  }else{
+    pool.forEach(name=>{
+      const tag = document.createElement('div');
+      tag.className = 'tag';
+      tag.dataset.name = name;
+      tag.innerHTML = `<span class="dot"></span><span>${name}</span>`;
+      if(selected === name) tag.classList.add('selected');
+      tag.addEventListener('click', ()=>{
+        if(pairingInProgress) return;
+        if(selected === name){ selected = null; renderPool(); setStatus('已取消選取'); return; }
+        selected = name; renderPool(); setStatus(`待配對：${name}`);
+        btnPair.disabled = false;
+      });
+      candidateList.appendChild(tag);
+    });
+  }
+  countLeft.textContent = pool.length;
+  if(!selected || pool.length<=1) btnPair.disabled = true;
+}
+
+function renderPairs(){
+  pairBody.innerHTML = '';
+  if(pairs.length === 0){
+    const tr = document.createElement('tr');
+    const td = document.createElement('td'); td.colSpan=4; td.textContent='尚無配對結果'; td.style.color='#6b7280';
+    tr.appendChild(td); pairBody.appendChild(tr); return;
+  }
+  pairs.forEach((p,idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${idx+1}</td><td>${p.a||''}</td><td>${p.b||''}</td><td>${p.note||''}</td>`;
+    pairBody.appendChild(tr);
+  });
+}
+
+/* ---------- 名單處理 ---------- */
+btnSample.addEventListener('click', ()=>{
+  rosterTA.value = `阿明
+小葵
+宥廷
+冠霖
+小米
+子瑜
+宜萱
+柏勳
+佳蓉
+廷瑄
+家豪`;
+});
+btnLoad.addEventListener('click', ()=>{
+  const names = rosterTA.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const uniq = [...new Set(names)];
+  pool = uniq;
+  selected = null; pairs = []; history = [];
+  renderPool(); renderPairs();
+  setStatus(`已載入 ${pool.length} 人`);
+});
+btnReset.addEventListener('click', ()=>{
+  rosterTA.value = '';
+  pool = []; selected = null; pairs = []; history = [];
+  renderPool(); renderPairs();
+  setStatus('已重置');
+});
+btnCancelSel.addEventListener('click', ()=>{
+  selected = null; renderPool(); setStatus('已取消選取');
+});
+
+/* ---------- 配對流程 ---------- */
+btnPair.addEventListener('click', async ()=>{
+  if(!selected) return;
+  if(pool.length<=1) { setStatus('名單不足，無法配對'); return; }
+  pairingInProgress = true;
+  btnPair.disabled = true;
+  pairSpin.style.display='inline-block'; pairTxt.textContent='配對中…';
+  startSuspense();
+
+  // 模擬緊張動畫 2 秒
+  await wait(2000);
+
+  // 從剩餘名單選一位（不能是 selected）
+  const candidates = pool.filter(n=>n!==selected);
+  const partner = candidates[Math.floor(Math.random()*candidates.length)];
+
+  stopSuspense();
+  playSuccess();
+  confettiBurst();
+
+  // 更新資料
+  const a = selected, b = partner;
+  // 從 pool 移除 a, b
+  pool = pool.filter(n=>n!==a && n!==b);
+  pairs.push({a,b,note:''});
+  history.push({type:'pair', a, b});
+
+  // 清空選取；若還有至少 2 人，可繼續；若剩 1 人，標示單人
+  selected = null;
+  if(pool.length===1){
+    const last = pool[0];
+    pairs.push({a:last, b:'', note:'（單人）'});
+    history.push({type:'single', a:last});
+    pool = [];
+  }
+
+  renderPool(); renderPairs();
+  setStatus(`配對成功：${a} ＆ ${b}`);
+  pairingInProgress = false;
+  pairSpin.style.display='none'; pairTxt.textContent='開始配對';
+});
+
+/* ---------- 復原 ---------- */
+btnUndo.addEventListener('click', ()=>{
+  if(pairingInProgress) return;
+  if(history.length===0){ setStatus('沒有可以復原的操作'); return; }
+
+  // 如果最後一筆是單人，先回退單人
+  const last = history[history.length-1];
+  if(last.type==='single'){
+    history.pop();
+    // 從 pairs 移除最後一列（單人）
+    pairs.pop();
+    pool.push(last.a);
+  } else {
+    // 復原一組配對
+    history.pop();
+    const p = pairs.pop();
+    pool.push(p.a, p.b);
+  }
+  selected = null;
+  renderPool(); renderPairs();
+  setStatus('已復原上一筆');
+});
+
+/* ---------- 匯出 CSV ---------- */
+btnExport.addEventListener('click', ()=>{
+  if(pairs.length===0){ setStatus('尚無配對結果可下載'); return; }
+  const rows = [['序號','同學A','同學B','備註']];
+  pairs.forEach((p,idx)=>rows.push([idx+1,p.a||'',p.b||'',p.note||'']));
+  const csv = rows.map(r=>r.map(s=>`"${String(s).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = '配對總表.csv';
+  document.body.appendChild(a); a.click();
+  a.remove(); URL.revokeObjectURL(url);
+  setStatus('已下載 CSV');
+});
+
+/* ---------- 音效（Web Audio API） ---------- */
+let audioCtx;
+function getAC(){
+  if(!audioCtx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+  }
+  return audioCtx;
+}
+// 緊張音樂（簡單合成循環）
+let suspenseNodes = null;
+function startSuspense(){
+  const ac = getAC();
+  if(ac.state==='suspended'){ ac.resume(); }
+  const master = ac.createGain(); master.gain.value = 0.06; master.connect(ac.destination);
+
+  const osc1 = ac.createOscillator(); osc1.type = 'triangle';
+  const osc2 = ac.createOscillator(); osc2.type = 'sawtooth';
+  const g1 = ac.createGain(); const g2 = ac.createGain();
+  g1.gain.value = 0.6; g2.gain.value = 0.4;
+  osc1.connect(g1).connect(master);
+  osc2.connect(g2).connect(master);
+
+  // 漸進升降的緊張感
+  let t0 = ac.currentTime;
+  function program(osc, base, step){
+    osc.frequency.cancelScheduledValues(t0);
+    osc.frequency.setValueAtTime(base, t0);
+    for(let i=0;i<8;i++){
+      const ti = t0 + i*0.25;
+      osc.frequency.exponentialRampToValueAtTime(base+step*i, ti+0.2);
+    }
+  }
+  program(osc1, 220, 18); program(osc2, 330, 22);
+  osc1.start(); osc2.start();
+
+  // 小節性的「咚」：噪音+低頻
+  const kick = ac.createOscillator(); kick.type='sine';
+  const kg = ac.createGain(); kg.gain.value=0; kick.connect(kg).connect(master);
+  kick.start();
+  let timer = setInterval(()=>{
+    const t=ac.currentTime;
+    kick.frequency.setValueAtTime(120, t);
+    kg.gain.cancelScheduledValues(t);
+    kg.gain.setValueAtTime(0.0001,t);
+    kg.gain.exponentialRampToValueAtTime(0.18, t+0.01);
+    kg.gain.exponentialRampToValueAtTime(0.0001, t+0.25);
+  }, 300);
+
+  suspenseNodes = {master, osc1, osc2, kick, kg, timer};
+}
+function stopSuspense(){
+  if(!suspenseNodes) return;
+  const {master, osc1, osc2, kick, kg, timer} = suspenseNodes;
+  clearInterval(timer);
+  const ac = getAC();
+  const t = ac.currentTime;
+  [osc1,osc2,kick].forEach(o=>{
+    try{
+      o.frequency.cancelScheduledValues(t);
+      o.stop(t+0.05);
+    }catch(e){}
+  });
+  master.gain.linearRampToValueAtTime(0, t+0.2);
+  setTimeout(()=>{ master.disconnect(); }, 300);
+  suspenseNodes = null;
+}
+// 成功華麗音效（簡單琶音＋閃光）
+function playSuccess(){
+  const ac = getAC();
+  if(ac.state==='suspended'){ ac.resume(); }
+  const master = ac.createGain(); master.gain.value = 0.08; master.connect(ac.destination);
+  const notes = [523.25,659.25,783.99,1046.5]; // C大調上行
+  notes.forEach((f,i)=>{
+    const o = ac.createOscillator(); o.type='square';
+    const g = ac.createGain(); g.gain.value=0;
+    o.connect(g).connect(master);
+    const t = ac.currentTime + i*0.07;
+    o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.25, t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+0.18);
+    o.start(t); o.stop(t+0.22);
+  });
+  // 閃亮嘶聲
+  const bufferSize = 2 * ac.sampleRate;
+  const noiseBuffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+  const output = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) { output[i] = Math.random()*2-1; }
+  const noise = ac.createBufferSource(); noise.buffer = noiseBuffer;
+  const ng = ac.createGain(); ng.gain.value=0.12;
+  const bp = ac.createBiquadFilter(); bp.type='highpass'; bp.frequency.value=4000;
+  noise.connect(bp).connect(ng).connect(master);
+  const t0=ac.currentTime+0.02;
+  ng.gain.setValueAtTime(0.14, t0);
+  ng.gain.exponentialRampToValueAtTime(0.0001, t0+0.25);
+  noise.start(t0); noise.stop(t0+0.3);
+  setTimeout(()=>{ master.disconnect(); }, 500);
+}
+
+/* ---------- 小工具 ---------- */
+function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+/* ---------- confetti ---------- */
+const confettiCanvas = document.getElementById('confetti');
+const ctx = confettiCanvas.getContext('2d');
+let confettiParticles = [];
+function resizeCanvas(){
+  confettiCanvas.width = window.innerWidth;
+  confettiCanvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+function confettiBurst(){
+  const colors = ['#ff77aa','#ffb3cc','#7dd3fc','#fde68a','#86efac','#c4b5fd'];
+  const count = 180;
+  for(let i=0;i<count;i++){
+    confettiParticles.push({
+      x: confettiCanvas.width/2,
+      y: confettiCanvas.height*0.2,
+      vx: (Math.random()-0.5)* (6+Math.random()*6),
+      vy: (Math.random()* -8) - 4,
+      g: 0.18 + Math.random()*0.12,
+      size: 6 + Math.random()*6,
+      rot: Math.random()*Math.PI,
+      vr: (Math.random()-0.5)*0.2,
+      color: colors[Math.floor(Math.random()*colors.length)],
+      life: 80+Math.random()*40
+    });
+  }
+}
+function confettiTick(){
+  ctx.clearRect(0,0,confettiCanvas.width, confettiCanvas.height);
+  confettiParticles.forEach(p=>{
+    p.vy += p.g; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life--;
+    ctx.save();
+    ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size);
+    ctx.restore();
+  });
+  confettiParticles = confettiParticles.filter(p=> p.life>0 && p.y<confettiCanvas.height+20);
+  requestAnimationFrame(confettiTick);
+}
+confettiTick();
+
+/* ---------- 啟動提示 ---------- */
+setStatus('就緒：請先貼上名單，點「產生候選名單」。');
+</script>
+</body>
+</html>
